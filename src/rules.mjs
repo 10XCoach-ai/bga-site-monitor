@@ -192,3 +192,35 @@ export function blogWalkStep({ page, added, maxPages }) {
   if (page >= maxPages) return "cut-short";
   return "continue";
 }
+
+/** Warn this many days before a mail certificate runs out. Let's Encrypt renews at 30 days left, so 14 means renewal has already failed twice over. */
+export const MAIL_CERT_WARN_DAYS = 14;
+
+/**
+ * What is wrong with the certificate a mail server presents, as a sentence, or null when it is fine.
+ *
+ * On 2026-12-02 BGA's mailboxes stopped working: mail.businessgrowth-alliance.com (993 and 465) presented
+ * `*.businessgrowth-alliance.com`, which ran out on 2026-12-01 18:53 GMT. Nothing watched it. The site itself
+ * stayed up, so this monitor said "up" the whole time, while Outlook and phones refused to log in or send.
+ * The wildcard cannot renew because the domain's DNS moved to Cloudflare on 2026-09-11 and SiteGround renews
+ * wildcards only by DNS validation.
+ *
+ *   observation — { host, port, validTo, subject, error } from mailcert.mjs; validTo is the cert's notAfter string
+ *   now         — Date of the check
+ */
+export function judgeMailCert({ host, port, validTo, subject, error }, now, warnDays = MAIL_CERT_WARN_DAYS) {
+  const where = `${host}:${port}`;
+  if (error) return `mail server ${where}: could not read its certificate (${error})`;
+  const ends = Date.parse(validTo ?? "");
+  if (!Number.isFinite(ends)) return `mail server ${where}: certificate has no readable expiry date (${validTo})`;
+  const days = (ends - now.getTime()) / 86_400_000;
+  const when = new Date(ends).toISOString().replace(".000Z", "Z");
+  const name = subject ? ` (${subject})` : "";
+  if (days <= 0) {
+    return `mail server ${where}: certificate${name} EXPIRED at ${when}; mail apps cannot log in or send`;
+  }
+  if (days <= warnDays) {
+    return `mail server ${where}: certificate${name} expires in ${Math.floor(days)} day(s), at ${when}; it has not renewed`;
+  }
+  return null;
+}

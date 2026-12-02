@@ -27,6 +27,12 @@ on the last good check. The site is **down** when any of these is true:
 - the sitemap lists no articles, or cannot be read
 - the homepage renders without its header
 
+- a **mail server certificate** (IMAP 993 / SMTP 465 on `mail.<domain>` for every domain whose mailboxes
+  live on SiteGround) has expired, expires within 14 days, or cannot be read. On 2026-12-02 BGA's mailboxes
+  stopped working because `*.businessgrowth-alliance.com` on the mail server ran out on 12/1 while the site
+  stayed up; nothing watched it. When only a mail certificate is wrong, the email subject says
+  `MAIL CERTIFICATE: … (website up)`, not `DOWN`. Hosts: `MAIL_CERT_HOSTS` (`host:port,…`; `""` turns it off).
+
 Failing pages are opened a second time a minute later, so a deploy in progress does not alert anyone.
 Uncaught script errors are printed in the log but do not count as down on their own, because
 third-party scripts throw on healthy pages too.

@@ -7,6 +7,8 @@
 //   CHROME_PATH     a Chrome/Chromium binary; found automatically on GitHub's runners and macOS
 //   RETRY_DELAY_MS  default 60000 — failed pages are opened once more after this wait
 //   ACCEPT_ARTICLES "true" = take today's sitemap as the new article baseline (after a deliberate removal)
+//   MAIL_CERT_HOSTS comma-separated host:port list whose TLS certificates must not be within 14 days of
+//                   expiry; default = the SiteGround mailboxes (see DEFAULT_MAIL_CERT_HOSTS). "" = skip.
 //   EXPECTED_EVERY_MINUTES  default 10 — the schedule's interval, used only to report how long the
 //                           site went unwatched when GitHub skips scheduled runs (it does, often)
 //
@@ -15,7 +17,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import puppeteer from "puppeteer-core";
-import { articleSlug, blogWalkStep, judgeCoverage, judgePage, judgeSite, nextArticles, parseSitemap, transition } from "./rules.mjs";
+import { parseMailHosts, readCert } from "./mailcert.mjs";
+import { articleSlug, blogWalkStep, judgeCoverage, judgeMailCert, judgePage, judgeSite, nextArticles, parseSitemap, transition } from "./rules.mjs";
 
 const SITE_URL = (process.env.SITE_URL || "https://businessgrowth-alliance.com").replace(/\/+$/, "");
 const STATE_FILE = process.env.STATE_FILE || "state/state.json";
@@ -23,6 +26,19 @@ const RESULT_FILE = process.env.RESULT_FILE || "result.json";
 const RETRY_DELAY_MS = Number(process.env.RETRY_DELAY_MS ?? 60_000);
 const ACCEPT_ARTICLES = process.env.ACCEPT_ARTICLES === "true";
 const EXPECTED_EVERY_MINUTES = Number(process.env.EXPECTED_EVERY_MINUTES ?? 10);
+// Every domain whose mailboxes live on the SiteGround server (MX → SiteGround antispam), as of 2026-12-02.
+// BGA is the one at risk: its DNS is on Cloudflare, so its wildcard cannot renew. The rest are watched too
+// because a mailbox that stops working shows nowhere else.
+const DEFAULT_MAIL_CERT_HOSTS = [
+  "businessgrowth-alliance.com",
+  "marketwellsolutions.com",
+  "businesshealthmatters.org",
+  "businesshealthalliance.com",
+  "alanwozniak.com",
+]
+  .flatMap((d) => [`mail.${d}:993`, `mail.${d}:465`])
+  .join(",");
+const MAIL_CERT_HOSTS = parseMailHosts(process.env.MAIL_CERT_HOSTS ?? DEFAULT_MAIL_CERT_HOSTS);
 const PAGE_TIMEOUT_MS = 45_000;
 // Let client-side rendering finish (and fail, if it is going to) after the network settles.
 const SETTLE_MS = 2_500;
@@ -178,9 +194,22 @@ async function main() {
   ];
   if (home && judgePage(home).length === 0 && !home.hasHeader) siteProblems.push("the homepage has no header");
 
+  // Mail certificates. Not a page, but the 2026-12-02 outage (BGA mailboxes dead, site fine) showed nothing
+  // else watches them. A connection that fails is tried once more, so a blip does not alert anyone.
+  const mailProblems = [];
+  for (const target of MAIL_CERT_HOSTS) {
+    let seen = await readCert(target);
+    if (seen.error) seen = await readCert(target);
+    const problem = judgeMailCert(seen, new Date());
+    if (problem) mailProblems.push(problem);
+    console.log(`  mail cert ${target.host}:${target.port}: ${seen.error ? `error ${seen.error}` : seen.validTo}`);
+  }
+
   const pageProblems = report.filter((r) => r.problems.length).map((r) => `${r.url}: ${r.problems.join("; ")}`);
-  const problems = [...pageProblems, ...siteProblems];
+  const problems = [...pageProblems, ...siteProblems, ...mailProblems];
   const down = problems.length > 0;
+  // The article baseline follows the site alone: a mail certificate warning must not freeze it.
+  const siteHealthy = pageProblems.length === 0 && siteProblems.length === 0;
   const change = transition(Boolean(previous?.down), down);
 
   // How long the site went unwatched before this run. Deliberately NOT part of `problems`:
@@ -196,7 +225,7 @@ async function main() {
     checkedAt: startedAt,
     down,
     downSince: down ? (previous?.down ? previous.downSince : startedAt) : null,
-    articles: nextArticles({ previous: ACCEPT_ARTICLES ? null : previous, sitemapArticles, healthy: !down }),
+    articles: nextArticles({ previous: ACCEPT_ARTICLES ? null : previous, sitemapArticles, healthy: siteHealthy }),
   };
   mkdirSync(dirname(STATE_FILE), { recursive: true });
   writeFileSync(STATE_FILE, JSON.stringify(state, null, 2));

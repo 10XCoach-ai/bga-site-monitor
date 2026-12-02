@@ -19,7 +19,9 @@ export function composeEmail(result, runUrl) {
   const lines = [];
   let subject;
   if (result.change === "down") {
-    subject = `DOWN: ${host}`;
+    // A mail certificate problem alone leaves the website up; say so, or "DOWN" sends people to the wrong place.
+    const mailOnly = result.problems.length > 0 && result.problems.every((p) => p.startsWith("mail server "));
+    subject = mailOnly ? `MAIL CERTIFICATE: ${host} mailboxes at risk (website up)` : `DOWN: ${host}`;
     lines.push(`${host} failed its check at ${result.checkedAt} (checked twice, a minute apart).`, "", "What is wrong:");
     for (const p of result.problems) lines.push(`- ${p}`);
   } else if (result.change === "recovered") {

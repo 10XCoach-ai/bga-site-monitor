@@ -27,7 +27,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test test/spend.test.mjs
+      - run: node --test test/spend.test.mjs test/quota.test.mjs
       - name: Check OpenAI spend
         env:
           OPENAI_ADMIN_KEY: ${{ secrets.OPENAI_ADMIN_KEY }}
@@ -37,3 +37,15 @@ jobs:
           ALERT_FROM: ${{ vars.ALERT_FROM }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: node src/spend.mjs
+
+      # ElevenLabs / Resend quotas (src/quota-rules.mjs). An account whose secret is not set is skipped.
+      - name: Check metered account quotas
+        if: always()
+        env:
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          RESEND_USAGE_KEY: ${{ secrets.RESEND_USAGE_KEY }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          ALERT_TO: ${{ vars.SPEND_ALERT_TO }}
+          ALERT_FROM: ${{ vars.ALERT_FROM }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node src/quota.mjs

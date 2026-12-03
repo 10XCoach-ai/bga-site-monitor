@@ -252,3 +252,14 @@ test("blogWalkStep: a page that adds nothing ends the walk even on the last allo
   assert.equal(blogWalkStep({ page: 10, added: 1, maxPages: 10 }), "cut-short");
   assert.equal(blogWalkStep({ page: 9, added: 6, maxPages: 10 }), "continue");
 });
+
+test("the coverage rule expects the watcher's own interval (30 min after 2026-12-04), not a fixed 10", async () => {
+  const { expectedEveryMinutes, judgeCoverage } = await import("../src/rules.mjs");
+  assert.equal(expectedEveryMinutes({ CHECK_EVERY_MINUTES: "30" }), 30);
+  assert.equal(expectedEveryMinutes({ CHECK_EVERY_MINUTES: "30", EXPECTED_EVERY_MINUTES: "15" }), 15);
+  assert.equal(expectedEveryMinutes({}), 10);
+  assert.equal(expectedEveryMinutes({ CHECK_EVERY_MINUTES: "" }), 10);
+  // A normal 30-minute gap plus a ~5-minute crawl is not a blind spot.
+  const gap = { previousCheckedAt: "2026-12-04T00:00:00Z", checkedAt: "2026-12-04T00:35:00Z" };
+  assert.equal(judgeCoverage({ ...gap, expectedEveryMinutes: expectedEveryMinutes({ CHECK_EVERY_MINUTES: "30" }) }).blind, false);
+});

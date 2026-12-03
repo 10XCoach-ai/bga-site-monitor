@@ -62,10 +62,12 @@ jobs:
       group: ${{ (github.event_name == 'schedule' || inputs.watch) && 'site-check' || format('site-check-manual-{0}', github.run_id) }}
       cancel-in-progress: false
     env:
-      # Scheduled = watch for ~5.5 h, every 10 min, against the real cached state.
+      # Scheduled = watch for ~5.5 h, every 30 min, against the real cached state. Was 10: each check
+      # crawls ~160 pages, and at 10 min the monitor alone was ~43k Worker requests a day; on 2026-12-02
+      # the site passed the Workers Free plan's 100,000/day (104,384).
       # Manual = one check (loop_minutes 0) or a short isolated loop for proving the mechanism.
       MAX_RUN_MINUTES: ${{ (github.event_name == 'schedule' || inputs.watch) && '330' || inputs.loop_minutes }}
-      CHECK_EVERY_MINUTES: ${{ (github.event_name == 'schedule' || inputs.watch) && '10' || inputs.check_every_minutes }}
+      CHECK_EVERY_MINUTES: ${{ (github.event_name == 'schedule' || inputs.watch) && '30' || inputs.check_every_minutes }}
       STATE_FILE: ${{ (github.event_name == 'schedule' || inputs.watch) && 'state/state.json' || 'manual/state.json' }}
       RESULT_FILE: ${{ (github.event_name == 'schedule' || inputs.watch) && 'result.json' || 'manual/result.json' }}
     steps:

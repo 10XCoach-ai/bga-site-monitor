@@ -103,7 +103,7 @@ jobs:
         continue-on-error: true
         env:
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-          ALERT_TO: ${{ vars.ALERT_TO }}
+          ALERT_TO: ${{ secrets.ALERT_TO }}
           ALERT_FROM: ${{ vars.ALERT_FROM }}
           ACCEPT_ARTICLES: ${{ inputs.accept_articles && 'true' || 'false' }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -178,7 +178,7 @@ jobs:
         env:
           RESULT_FILE: proof/result.json
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-          ALERT_TO: ${{ vars.ALERT_TO }}
+          ALERT_TO: ${{ secrets.ALERT_TO }}
           ALERT_FROM: ${{ vars.ALERT_FROM }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: node src/notify.mjs
@@ -195,7 +195,7 @@ jobs:
         env:
           RESULT_FILE: proof/result.json
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-          ALERT_TO: ${{ vars.ALERT_TO }}
+          ALERT_TO: ${{ secrets.ALERT_TO }}
           ALERT_FROM: ${{ vars.ALERT_FROM }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: node src/notify.mjs

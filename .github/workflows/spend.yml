@@ -4,7 +4,8 @@ name: OpenAI spend check
 # usual, an unknown key spends, or a key nobody expected exists (src/spend-rules.mjs).
 #
 # ⚠️ This repository is PUBLIC: run logs are public. src/spend.mjs prints only "ok" or a problem count;
-# amounts and key names go to the email only. Never add a step that prints them.
+# amounts and key names go to the email only. Never add a step that prints them. The alert address and
+# the known-key list are SECRETS, not variables: GitHub prints a variable's value in the log, a secret as ***.
 on:
   schedule:
     - cron: "17 0,12 * * *" # 19:17 and 07:17 New York (EST)
@@ -30,9 +31,9 @@ jobs:
       - name: Check OpenAI spend
         env:
           OPENAI_ADMIN_KEY: ${{ secrets.OPENAI_ADMIN_KEY }}
-          KNOWN_OPENAI_KEYS: ${{ vars.KNOWN_OPENAI_KEYS }}
+          KNOWN_OPENAI_KEYS: ${{ secrets.KNOWN_OPENAI_KEYS }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-          ALERT_TO: ${{ vars.SPEND_ALERT_TO }}
+          ALERT_TO: ${{ secrets.SPEND_ALERT_TO }}
           ALERT_FROM: ${{ vars.ALERT_FROM }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: node src/spend.mjs

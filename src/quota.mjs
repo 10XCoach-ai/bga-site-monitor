@@ -58,7 +58,7 @@ async function main() {
     return;
   }
   console.log(`usage check: ${problems.length} problem(s), ${unread.length} unreadable; details go to the email only`);
-  if (process.env.DRY_RUN === "true") {
+  if (process.env.DRY_RUN === "true" && process.env.GITHUB_ACTIONS !== "true") {
     console.log(`\n--- would send: ${email.subject}\n${email.text}`);
   } else if (!process.env.RESEND_API_KEY || !TO.length) {
     console.log("RESEND_API_KEY or ALERT_TO is not set; nothing was emailed");

@@ -1,0 +1,38 @@
+name: OpenAI spend check
+
+# Twice a day: reads the OpenAI org's Costs API and emails ALERT_TO only when a day costs far more than
+# usual, an unknown key spends, or a key nobody expected exists (src/spend-rules.mjs).
+#
+# ⚠️ This repository is PUBLIC: run logs are public. src/spend.mjs prints only "ok" or a problem count;
+# amounts and key names go to the email only. Never add a step that prints them.
+on:
+  schedule:
+    - cron: "17 0,12 * * *" # 19:17 and 07:17 New York (EST)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spend-check
+  cancel-in-progress: false
+
+jobs:
+  spend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test test/spend.test.mjs
+      - name: Check OpenAI spend
+        env:
+          OPENAI_ADMIN_KEY: ${{ secrets.OPENAI_ADMIN_KEY }}
+          KNOWN_OPENAI_KEYS: ${{ vars.KNOWN_OPENAI_KEYS }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          ALERT_TO: ${{ vars.SPEND_ALERT_TO }}
+          ALERT_FROM: ${{ vars.ALERT_FROM }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node src/spend.mjs

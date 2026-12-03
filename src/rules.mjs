@@ -130,6 +130,19 @@ export function transition(previousDown, down) {
  * Returns { minutes, blind, note } — `minutes` is null on the first run; `note` is null when the
  * gap is unremarkable.
  */
+/**
+ * The interval the coverage rule should expect. It follows the watcher's own CHECK_EVERY_MINUTES unless
+ * EXPECTED_EVERY_MINUTES says otherwise; with a fixed 10 here, a 30-minute watcher would have reported
+ * every normal gap as "nobody checked this site".
+ */
+export function expectedEveryMinutes(env) {
+  for (const value of [env.EXPECTED_EVERY_MINUTES, env.CHECK_EVERY_MINUTES]) {
+    const n = Number(value);
+    if (value !== undefined && value !== "" && Number.isFinite(n) && n > 0) return n;
+  }
+  return 10;
+}
+
 export function judgeCoverage({ previousCheckedAt, checkedAt, expectedEveryMinutes, toleranceFactor = 3 }) {
   const then = Date.parse(previousCheckedAt ?? "");
   const now = Date.parse(checkedAt ?? "");

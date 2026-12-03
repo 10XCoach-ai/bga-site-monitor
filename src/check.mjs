@@ -18,14 +18,14 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import puppeteer from "puppeteer-core";
 import { parseMailHosts, readCert } from "./mailcert.mjs";
-import { articleSlug, blogWalkStep, judgeCoverage, judgeMailCert, judgePage, judgeSite, nextArticles, parseSitemap, transition } from "./rules.mjs";
+import { articleSlug, expectedEveryMinutes, blogWalkStep, judgeCoverage, judgeMailCert, judgePage, judgeSite, nextArticles, parseSitemap, transition } from "./rules.mjs";
 
 const SITE_URL = (process.env.SITE_URL || "https://businessgrowth-alliance.com").replace(/\/+$/, "");
 const STATE_FILE = process.env.STATE_FILE || "state/state.json";
 const RESULT_FILE = process.env.RESULT_FILE || "result.json";
 const RETRY_DELAY_MS = Number(process.env.RETRY_DELAY_MS ?? 60_000);
 const ACCEPT_ARTICLES = process.env.ACCEPT_ARTICLES === "true";
-const EXPECTED_EVERY_MINUTES = Number(process.env.EXPECTED_EVERY_MINUTES ?? 10);
+const EXPECTED_EVERY_MINUTES = expectedEveryMinutes(process.env);
 // Every domain whose mailboxes live on the SiteGround server (MX → SiteGround antispam), as of 2026-12-02.
 // BGA is the one at risk: its DNS is on Cloudflare, so its wildcard cannot renew. The rest are watched too
 // because a mailbox that stops working shows nowhere else.

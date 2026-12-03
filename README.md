@@ -78,7 +78,7 @@ the cron valid, on the default branch, public, not archived, not a fork. **No ca
 GitHub's scheduler simply drops the slots, and a denser cron does not change that.
 
 **So the job now watches itself.** When a scheduled run does fire, it becomes a single job that runs
-`src/check.mjs` **every ~10 minutes for about 5.5 hours** (`src/watch.mjs`), just under GitHub's
+`src/check.mjs` **every ~30 minutes for about 5.5 hours** (10 until 2026-12-04, see below) (`src/watch.mjs`), just under GitHub's
 6-hour job limit. Inside one job that interval is reliable — it is a plain `setTimeout`, not the
 scheduler. The cron only has to *start* one such job every ~6 hours, and the measurements show it
 starts several a day. To make the handover seamless, the dense cron is kept: at any moment a fresh
@@ -114,8 +114,10 @@ Still built in, unchanged:
 - **If GitHub's infrastructure kills a running job** (not our `timeout`), its "save state" step does
   not run, so the next job starts from older state. That is not silent — the next job's coverage line
   reports the blind window correctly — but that window did happen.
-- Treat this as **"we will almost certainly notice within an hour, and usually within ~10 minutes"**,
+- Treat this as **"we will almost certainly notice within an hour, and usually within ~30 minutes"**,
   never as a guarantee.
+
+- **Why 30 minutes, not 10 (2026-12-04):** every check crawls ~160 pages in a real browser. At 10 minutes the monitor alone was roughly 43,000 Worker requests a day, and on 2026-12-02 the site went over the Workers Free plan's 100,000 requests/day (104,384). 30 minutes cuts the monitor's share by two thirds.
 
 - ⚠️ GitHub turns off scheduled workflows on a public repository after **60 days without a commit**. It emails a warning first. Re-enable the workflow from the Actions tab, or push any commit.
 

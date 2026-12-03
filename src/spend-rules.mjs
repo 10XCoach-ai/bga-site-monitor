@@ -1,8 +1,7 @@
 // Pure rules for the OpenAI spend check: no network, no clock, so they can be tested on real days.
 //
-// Why: a leaked OpenAI key (10XKey) spent $127.62 on 2026-11-26 and $116.24 on 2026-12-02 against a
-// normal ~$1 a day, and nobody saw it for a week because OpenAI's own budget emails went only to the
-// org's billing addresses. This check reads the org's Costs API once a day and flags:
+// Why: a leaked OpenAI key spent many times the normal daily cost for days, and nobody saw it for a
+// week because OpenAI's own budget emails went only to the org's billing addresses. This check reads the org's Costs API once a day and flags:
 //   1. a day that costs far more than usual (above FLOOR_USD and FACTOR × the median of the days before),
 //   2. any money spent on a key that is not on the known list,
 //   3. any key that exists in a project but is not on the known list (a key nobody expected).

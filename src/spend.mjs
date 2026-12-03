@@ -77,7 +77,7 @@ async function main() {
   }
   const count = results.reduce((n, r) => n + r.problems.length, 0);
   console.log(`spend check: ${count} problem(s); details go to the alert email only`);
-  if (process.env.DRY_RUN === "true") {
+  if (process.env.DRY_RUN === "true" && process.env.GITHUB_ACTIONS !== "true") {
     console.log(`\n--- would send: ${email.subject}\n${email.text}`);
   } else if (!process.env.RESEND_API_KEY || !TO.length) {
     console.log("RESEND_API_KEY or ALERT_TO is not set; nothing was emailed");

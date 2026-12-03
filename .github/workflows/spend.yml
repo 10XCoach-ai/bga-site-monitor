@@ -45,7 +45,7 @@ jobs:
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
           RESEND_USAGE_KEY: ${{ secrets.RESEND_USAGE_KEY }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-          ALERT_TO: ${{ vars.SPEND_ALERT_TO }}
+          ALERT_TO: ${{ secrets.SPEND_ALERT_TO }}
           ALERT_FROM: ${{ vars.ALERT_FROM }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: node src/quota.mjs

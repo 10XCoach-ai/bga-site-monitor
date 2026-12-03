@@ -5,9 +5,9 @@ import { DAY_MS, composeQuotaEmail, fromElevenLabs, fromResend, judgeQuota } fro
 const now = new Date("2026-12-04T00:00:00Z");
 const in15 = new Date(now.getTime() + 15 * DAY_MS); // half of a 30-day period left
 
-test("BGA's Resend month (52,526 of 50,000 on 2026-11-26) is reported as over the limit", () => {
-  const [problem] = judgeQuota({ name: "Resend emails this month", used: 52_526, limit: 50_000, resetsAt: in15, now });
-  assert.match(problem, /52,526 of 50,000 used, 105%: OVER the limit \(resets 2026-12-19\)/);
+test("a month past its quota is reported as over the limit", () => {
+  const [problem] = judgeQuota({ name: "Resend emails this month", used: 1_050, limit: 1_000, resetsAt: in15, now });
+  assert.match(problem, /1,050 of 1,000 used, 105%: OVER the limit \(resets 2026-12-19\)/);
 });
 
 test("80% used warns; 79% halfway through the period does not warn about the limit", () => {

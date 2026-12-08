@@ -11,17 +11,14 @@
 // ⚠️ This repository is PUBLIC, so its Actions logs are public. Nothing below prints an amount, a key
 // name or a key id: the details go only into the email. Keep it that way.
 
+import { openaiGet } from "./openai-get.mjs";
 import { composeSpendEmail, dailyCosts, judgeSpend, parseKnownKeys } from "./spend-rules.mjs";
 
 const API = "https://api.openai.com/v1/organization";
 const FROM = process.env.ALERT_FROM || "BGA site monitor <no-reply@send.businessgrowth-alliance.com>";
 const TO = (process.env.ALERT_TO || "").split(",").map((s) => s.trim()).filter(Boolean);
 
-async function get(path, key) {
-  const res = await fetch(`${API}${path}`, { headers: { authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(30_000) });
-  if (!res.ok) throw new Error(`OpenAI ${path.split("?")[0]} answered HTTP ${res.status}`);
-  return res.json();
-}
+const get = (path, key) => openaiGet(`${API}${path}`, key);
 
 async function costBuckets(key, startTime) {
   const buckets = [];

@@ -119,6 +119,21 @@ jobs:
           path: state
           key: site-state-${{ github.run_id }}
 
+      # GitHub also drops spend.yml's twice-daily runs (2026-12-08 12:17Z never fired). This job runs
+      # around the clock, so at each handover it starts the spend check if none ran in the last 13 h
+      # (src/spend-catchup.mjs). It prints only "due"/"not due": this repository's logs are public.
+      # Never fails the watcher.
+      - name: Start the spend check if GitHub skipped it
+        if: always() && (github.event_name == 'schedule' || inputs.watch)
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          last=$(gh run list --repo "${{ github.repository }}" --workflow spend.yml --limit 1 --json createdAt --jq '.[0].createdAt // ""')
+          state=$(LAST_SPEND_RUN="$last" node src/spend-catchup.mjs)
+          echo "spend check: $state"
+          if [ "$state" = "due" ]; then gh workflow run spend.yml --repo "${{ github.repository }}" --ref main; fi
+
       # Hand over to the next watcher, so the site is never left unwatched between runs. The new run
       # joins the same concurrency group, so it waits until this job has finished and saved its state.
       # A failure here only costs the gap until the cron fires; it never hides a DOWN result.

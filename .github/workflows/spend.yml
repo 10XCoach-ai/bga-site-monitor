@@ -27,7 +27,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test test/spend.test.mjs test/quota.test.mjs test/openai-get.test.mjs
+      - run: node --test test/spend.test.mjs test/quota.test.mjs test/openai-get.test.mjs test/spend-catchup.test.mjs
       - name: Check OpenAI spend
         env:
           OPENAI_ADMIN_KEY: ${{ secrets.OPENAI_ADMIN_KEY }}

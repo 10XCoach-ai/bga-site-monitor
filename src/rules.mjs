@@ -237,3 +237,49 @@ export function judgeMailCert({ host, port, validTo, subject, error }, now, warn
   }
   return null;
 }
+
+/** A new commit on main normally goes live in 3–5 minutes; past this, the build did not deploy. */
+export const DEPLOY_GRACE_MINUTES = 30;
+
+/**
+ * The commits main gained in its OWN history (first parent of each), newest first. A merge also brings the
+ * merged branch's commits, which can be days old; timing from those would alert while a fresh build is running.
+ *   compare — { headSha, commits: [{ sha, date, parents: [sha, …] }] } (GitHub's compare, oldest first)
+ */
+export function firstParentCommits(compare) {
+  const bySha = new Map((compare?.commits ?? []).map((k) => [k.sha, k]));
+  const out = [];
+  for (let cur = bySha.get(compare?.headSha ?? ""); cur; cur = bySha.get(cur.parents?.[0] ?? "")) out.push(cur);
+  return out;
+}
+
+/**
+ * Whether the live site runs what is on main, as a sentence, or null when it does (or main got ahead only
+ * moments ago). The site keeps serving its previous build when a build fails, so a failed deploy looks
+ * exactly like a healthy site. On 2026-10-01 it sat ~16 h behind with nothing noticing; on 2026-12-15 three
+ * builds failed at the deploy step (Cloudflare error 10013) and only a later push happened to cover them.
+ *
+ *   live    — { sha } from the site's version endpoint, or { error }
+ *   compare — GitHub's compare of live…main: { status, aheadBy, behindBy, headSha, commits }, or { error }
+ *   now     — Date of the check
+ * Every sentence starts with "deploy: " so the email can tell it apart from a page that is down.
+ */
+export function judgeDeploy({ live, compare, now, graceMinutes = DEPLOY_GRACE_MINUTES }) {
+  if (!live || live.error) return `deploy: could not read the live version (${live?.error ?? "no answer"})`;
+  const short = live.sha.slice(0, 7);
+  if (!compare || compare.error) {
+    return `deploy: could not compare the live version ${short} with GitHub main (${compare?.error ?? "no answer"}); the site itself may be fine`;
+  }
+  if (compare.status === "identical") return null;
+  if (compare.status !== "ahead") {
+    return `deploy: the live site runs ${short}, which is not on GitHub main (${compare.status}, ${compare.behindBy ?? "?"} commit(s) main does not have)`;
+  }
+  const own = firstParentCommits(compare);
+  const oldest = own.length ? own[own.length - 1] : compare.commits?.[0];
+  const since = Date.parse(oldest?.date ?? "");
+  if (!Number.isFinite(since)) return `deploy: the live site runs ${short}, behind GitHub main, and the delay could not be timed`;
+  const minutes = Math.floor((now.getTime() - since) / 60_000);
+  if (minutes <= graceMinutes) return null;
+  const head = (compare.headSha ?? "").slice(0, 7);
+  return `deploy: the live site runs ${short}, ${compare.aheadBy} commit(s) behind GitHub main (${head}) for ${minutes} min; the newest build did not go live`;
+}

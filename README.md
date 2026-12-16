@@ -33,6 +33,16 @@ on the last good check. The site is **down** when any of these is true:
   stayed up; nothing watched it. When only a mail certificate is wrong, the email subject says
   `MAIL CERTIFICATE: … (website up)`, not `DOWN`. Hosts: `MAIL_CERT_HOSTS` (`host:port,…`; `""` turns it off).
 
+- the **live site is not running the latest code**: the commit in `/api/public/version` has trailed the
+  site repository's `main` for more than 30 minutes. A failed build leaves the previous one serving, so every
+  page passes while the newest code never went live (2026-10-01: ~16 hours; 2026-12-15: three builds failed at
+  Cloudflare's deploy step and only a later push covered them). The timer starts at the oldest commit on
+  main's own (first-parent) history that the site lacks, so a burst of pushes does not restart it and a merged
+  branch's old commits do not trigger it. Subject `NOT LIVE: … (website up)`. Needs `DEPLOY_REPO` (variable,
+  `owner/name`) and `DEPLOY_TOKEN` (secret: fine-grained token, that one repository, Contents read-only;
+  it expires, so renew it). Without them it is skipped and the log says so. Only `businessgrowth-alliance.com`
+  is checked: the Lovable host changes only when someone presses Publish.
+
 Failing pages are opened a second time a minute later, so a deploy in progress does not alert anyone.
 Uncaught script errors are printed in the log but do not count as down on their own, because
 third-party scripts throw on healthy pages too.
@@ -45,6 +55,8 @@ In **Settings → Secrets and variables → Actions**:
 |---|---|---|
 | Secret | `RESEND_API_KEY` | a Resend key allowed to send from `send.businessgrowth-alliance.com` |
 | Variable | `ALERT_TO` | comma-separated recipients |
+| Variable | `DEPLOY_REPO` | optional; the site repository, `owner/name` (deploy check) |
+| Secret | `DEPLOY_TOKEN` | optional; read-only token for that repository (deploy check) |
 | Variable | `ALERT_FROM` | optional; defaults to `BGA site monitor <no-reply@send.businessgrowth-alliance.com>` |
 
 Without the secret, the check still runs and a failing run still turns red. GitHub emails a red

@@ -108,6 +108,9 @@ jobs:
           ALERT_TO: ${{ secrets.ALERT_TO }}
           ALERT_FROM: ${{ vars.ALERT_FROM }}
           ACCEPT_ARTICLES: ${{ inputs.accept_articles && 'true' || 'false' }}
+          # Live commit vs main (src/deploy.mjs). The repository is private, so a read-only token; unset = skipped.
+          DEPLOY_REPO: ${{ vars.DEPLOY_REPO }}
+          DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           # Chrome is preinstalled on GitHub's Ubuntu runners; check.mjs finds it.
         run: node src/watch.mjs

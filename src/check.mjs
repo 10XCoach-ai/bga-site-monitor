@@ -9,6 +9,9 @@
 //   ACCEPT_ARTICLES "true" = take today's sitemap as the new article baseline (after a deliberate removal)
 //   MAIL_CERT_HOSTS comma-separated host:port list whose TLS certificates must not be within 14 days of
 //                   expiry; default = the SiteGround mailboxes (see DEFAULT_MAIL_CERT_HOSTS). "" = skip.
+//   DEPLOY_REPO, DEPLOY_TOKEN  the site's GitHub repository and a read-only token for it; when both are set, the
+//                   live commit (VERSION_URL, default <SITE_URL>/api/public/version) must not trail main for more
+//                   than 30 min (src/deploy.mjs). Unset = skipped.
 //   EXPECTED_EVERY_MINUTES  default 10 — the schedule's interval, used only to report how long the
 //                           site went unwatched when GitHub skips scheduled runs (it does, often)
 //
@@ -17,8 +20,9 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import puppeteer from "puppeteer-core";
+import { compareWithMain, readLive } from "./deploy.mjs";
 import { parseMailHosts, readCert } from "./mailcert.mjs";
-import { articleSlug, expectedEveryMinutes, blogWalkStep, judgeCoverage, judgeMailCert, judgePage, judgeSite, nextArticles, parseSitemap, transition } from "./rules.mjs";
+import { articleSlug, expectedEveryMinutes, blogWalkStep, judgeCoverage, judgeDeploy, judgeMailCert, judgePage, judgeSite, nextArticles, parseSitemap, transition } from "./rules.mjs";
 
 const SITE_URL = (process.env.SITE_URL || "https://businessgrowth-alliance.com").replace(/\/+$/, "");
 const STATE_FILE = process.env.STATE_FILE || "state/state.json";
@@ -39,6 +43,9 @@ const DEFAULT_MAIL_CERT_HOSTS = [
   .flatMap((d) => [`mail.${d}:993`, `mail.${d}:465`])
   .join(",");
 const MAIL_CERT_HOSTS = parseMailHosts(process.env.MAIL_CERT_HOSTS ?? DEFAULT_MAIL_CERT_HOSTS);
+const VERSION_URL = process.env.VERSION_URL || `${SITE_URL}/api/public/version`;
+const DEPLOY_REPO = process.env.DEPLOY_REPO || "";
+const DEPLOY_TOKEN = process.env.DEPLOY_TOKEN || "";
 const PAGE_TIMEOUT_MS = 45_000;
 // Let client-side rendering finish (and fail, if it is going to) after the network settles.
 const SETTLE_MS = 2_500;
@@ -205,10 +212,25 @@ async function main() {
     console.log(`  mail cert ${target.host}:${target.port}: ${seen.error ? `error ${seen.error}` : seen.validTo}`);
   }
 
+  // Is the live site running what is on main? A failed build leaves the old one serving, so every page above
+  // can pass while the newest code never went live. Read once more on a failure, like the mail certificates.
+  const deployProblems = [];
+  if (DEPLOY_REPO && DEPLOY_TOKEN) {
+    let live = await readLive(VERSION_URL);
+    if (live.error) live = await readLive(VERSION_URL);
+    const compare = live.sha ? await compareWithMain({ repo: DEPLOY_REPO, token: DEPLOY_TOKEN, liveSha: live.sha }) : null;
+    const problem = judgeDeploy({ live, compare, now: new Date() });
+    if (problem) deployProblems.push(problem);
+    // Public log: the short sha and a count only (the sha is public on the site anyway).
+    console.log(`  deploy: live ${live.sha ? live.sha.slice(0, 7) : `error ${live.error}`}${compare?.error ? `, compare error ${compare.error}` : compare ? `, main ${compare.status}${compare.aheadBy ? ` +${compare.aheadBy}` : ""}` : ""}`);
+  } else {
+    console.log("  deploy: skipped (DEPLOY_REPO / DEPLOY_TOKEN not set)");
+  }
+
   const pageProblems = report.filter((r) => r.problems.length).map((r) => `${r.url}: ${r.problems.join("; ")}`);
-  const problems = [...pageProblems, ...siteProblems, ...mailProblems];
+  const problems = [...pageProblems, ...siteProblems, ...mailProblems, ...deployProblems];
   const down = problems.length > 0;
-  // The article baseline follows the site alone: a mail certificate warning must not freeze it.
+  // The article baseline follows the site alone: a mail certificate or deploy warning must not freeze it.
   const siteHealthy = pageProblems.length === 0 && siteProblems.length === 0;
   const change = transition(Boolean(previous?.down), down);
 
